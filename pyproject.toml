@@ -1,0 +1,161 @@
+[project]
+name = "python09"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.ruff]
+# Sets the max line length for the formatter and isort
+line-length = 79
+target-version = "py310"
+
+[tool.ruff.lint]
+# Enable absolutely everything by default
+preview = true
+select = [
+    "correctness",
+    "suspicious",
+    "complexity",
+    "performance",
+    "style",
+    "security",
+    "pedantic",
+    "restriction",
+]
+extend-select = ["ANN", "PYI", "blanket-type-ignore", "line-too-long"]
+
+ignore = [
+    "undocumented-public-module",
+    "undocumented-public-class",
+    "undocumented-public-method",
+    "undocumented-public-function",
+    "undocumented-public-package",
+    "undocumented-magic-method",
+    "undocumented-public-init",
+    "incorrect-blank-line-before-class",
+    "multi-line-summary-second-line",
+    "missing-trailing-comma",
+    "single-line-implicit-string-concatenation",
+    "missing-copyright-notice",
+    "print",
+]
+
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    # pytest idioms
+    "assert",                                    # S101: pytest rewrites plain asserts
+    "ANN",                                       # Type hints add noise to tests
+    "ARG",                                       # Unused fixture arguments are required by the signature
+    "D",                                         # Docstrings are not expected in tests
+    "implicit-namespace-package",                # Tests don't need to be an importable package
+    "private-member-access",                     # SLF001: Tests may verify private state
+    "magic-value-comparison",                    # PLR2004: Literals are clearer in expectations
+    "hardcoded-password-string",                 # S105: Dummy credentials in fixtures
+    "hardcoded-password-func-arg",               # S106: Dummy credentials in fixture signatures
+    "import-outside-top-level",                  # PLC0415: Local imports for optional deps and setup
+    "builtin-open",                              # PTH123: Plain open() is fine in tests
+    "read-whole-file",                           # FURB101: read() is fine in tests
+    "suspicious-non-cryptographic-random-usage", # S311: Random test data is fine
+
+    # Exception assertions
+    "assert-raises-exception",          # B017: Broad pytest.raises is sometimes intended
+    "pytest-raises-too-broad",          # PT011: Match parameter is not always needed
+    "pytest-composite-assertion",       # PT018: Composite asserts are idiomatic
+    "raw-string-in-exception",          # EM101: Inline exception messages are fine
+    "boolean-positional-value-in-call", # FBT003: Positional booleans are readable here
+]
+
+# Ensure you enforce type checking annotations strictly
+[tool.ruff.lint.flake8-annotations]
+allow-star-arg-any = false
+suppress-dummy-args = false
+suppress-none-returning = false
+mypy-init-return = true
+
+# Enforce strict import ordering
+[tool.ruff.lint.isort]
+combine-as-imports = true
+force-wrap-aliases = true
+
+# Require explicit updates when code changes
+[tool.ruff.lint.pydocstyle]
+convention = "pep257" # or "numpy" / "google"'
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+# Resolve module names relative to the repo root so per-module overrides
+# match `tests/` even though it has no __init__.py.
+explicit_package_bases = true
+mypy_path = "."
+ignore_missing_imports = true
+warn_return_any = true
+warn_unused_configs = true
+show_error_codes = true
+
+[tool.ty.src]
+exclude = [".agents"]
+
+[tool.ty.terminal]
+# Treat all warnings as errors (matches strict CI behavior)
+error-on-warning = true
+
+[tool.ty.analysis]
+strict-equality-semantics = true
+strict-generic-narrowing = true
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+unsound-assignment = "error"
+# unsound-return = "error"
+unsound-yield = "error"
+unsupported-dynamic-base = "warn"
+
+# NOTE: the following rules are known to have a significant number of false positives,
+# which is mostly unavoidable. Enable them at your own risk!
+division-by-zero = "warn"
+possibly-missing-attribute = "warn"
+possibly-missing-import = "warn"
+
+[tool.pytest]
+minversion = "9.0"
+pythonpath = ["."]
+testpaths = ["tests"]
+strict = true
+addopts = [
+    "-ra",
+    # "-q",
+    "--tb=short",
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+    "--hypothesis-show-statistics", # Optional: prints data generation stats on run
+    "--hypothesis-seed=42",
+    "--show-capture=no",
+]
+filterwarnings = [
+    "error",
+    # Ignore Hypothesis health check warnings if intentionally testing slow/complex strategies
+    # "ignore::hypothesis.errors.HypothesisSideEffectWarning",
+]
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "property: marks Hypothesis property-based tests",
+]
+
+[[tool.mypy.overrides]]
+module = ["tests", "tests.*"]
+disallow_untyped_defs = false
+
+
+[dependency-groups]
+dev = [
+    "allowed>=1.5.4",
+    "hypothesis>=6.168.5",
+    "pytest>=9.2.0",
+    "pytype>=2024.10.11",
+]
