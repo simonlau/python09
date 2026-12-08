@@ -1,10 +1,24 @@
-exclude: "^.agents/"
+# The `.` here is a regex wildcard: "^.agents/" would also match "xagents/".
+exclude: '^\.agents/'
+
+# Build every python hook env from the interpreter pinned in .python-version.
+# Without this, prek picks the newest available CPython (3.15 here), so the
+# linters and type checkers parse and run code on a version you never target.
+default_language_version:
+  python: "3.10.12"
+
+# `repo: builtin` and version-request toolchain selection are prek features.
+# Upstream pre-commit would not read this config as intended.
+minimum_prek_version: "0.5.10"
 
 repos:
   - repo: https://github.com/commitizen-tools/commitizen
-    rev: v4.1.0
+    rev: v4.20.1
     hooks:
       - id: commitizen
+        # The hook manifest pins `language_version: python3`, which resolves to
+        # the newest interpreter and overrides default_language_version.
+        language_version: "3.10.12"
         stages: [commit-msg]
 
   - repo: builtin
@@ -32,30 +46,44 @@ repos:
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-  # Ruff version.
-    rev: v0.17.4
+  # ruff, flake8, mypy and ty are dev dependencies, so `uv run --frozen` pins
+  # them from pyproject.toml/uv.lock. These local hooks mirror the upstream
+  # manifests (entry, types_or, require_serial) but take the version from the
+  # lock file instead of a duplicated `rev:`.
+  - repo: local
     hooks:
-      # Run the linter.
       - id: ruff-check
-        args: [ --fix ]
-      # Run the formatter.
+        name: ruff check
+        language: system
+        entry: uv run --frozen ruff check --force-exclude
+        args: [--fix]
+        types_or: [python, pyi, jupyter]
+        require_serial: true
       - id: ruff-format
-
-  - repo: https://github.com/pycqa/flake8
-    rev: 7.4.1  # Use the latest stable git tag or commit hash
-    hooks:
+        name: ruff format
+        language: system
+        entry: uv run --frozen ruff format --force-exclude
+        types_or: [python, pyi, jupyter, markdown]
+        require_serial: true
       - id: flake8
-
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.4.1  # Replace with the latest version or git tag
-    hooks:
+        name: flake8
+        language: system
+        entry: uv run --frozen flake8
+        types: [python]
+        require_serial: true
       - id: mypy
-        # Add third-party type stubs here if your project needs them
-        additional_dependencies: []
-
-  - repo: https://github.com/astral-sh/ty-pre-commit
-    # ty version.
-    rev: v0.0.99
-    hooks:
+        name: mypy
+        language: system
+        entry: uv run --frozen mypy .
+        types: [python]
+        pass_filenames: false
       - id: ty
+        name: ty
+        language: system
+        entry: uv run --frozen ty check
+        types_or: [python, pyi, jupyter]
+        # ty needs the whole project: a change in one file can surface new
+        # diagnostics in another, so a single-file check proves nothing.
+        pass_filenames: false
+        always_run: true
+        require_serial: true

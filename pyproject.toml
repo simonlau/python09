@@ -1,8 +1,8 @@
 [project]
 name = "python09"
 version = "0.1.0"
-requires-python = ">=3.10"
-dependencies = []
+requires-python = ">=3.10,<3.11"
+dependencies = ["pydantic>=2.14.4"]
 
 [tool.ruff]
 # Sets the max line length for the formatter and isort
@@ -42,6 +42,12 @@ ignore = [
 
 
 [tool.ruff.lint.per-file-ignores]
+# Exercise scripts are standalone programs, not an importable package. INP001
+# currently only spares files that carry a shebang, so plain modules would fail.
+"ex0/**" = [
+    "implicit-namespace-package",                # INP001: no __init__.py by design
+]
+
 "tests/**" = [
     # pytest idioms
     "assert",                                    # S101: pytest rewrites plain asserts
@@ -89,7 +95,6 @@ strict = true
 # match `tests/` even though it has no __init__.py.
 explicit_package_bases = true
 mypy_path = "."
-ignore_missing_imports = true
 warn_return_any = true
 warn_unused_configs = true
 show_error_codes = true
@@ -155,7 +160,11 @@ disallow_untyped_defs = false
 [dependency-groups]
 dev = [
     "allowed>=1.5.4",
+    "flake8>=7.4.1",
     "hypothesis>=6.168.5",
+    "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytype>=2024.10.11",
+    "ruff>=0.17.6",
+    "ty>=1.3.0",
 ]
