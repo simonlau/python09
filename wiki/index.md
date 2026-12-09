@@ -2,8 +2,9 @@
 
 ## pydantic
 
-Pydantic data validation in Python.
+Pydantic data validation and settings management in Python.
 
 | Article | Summary | Updated |
 |---------|---------|---------|
-| [Pydantic Models and Validation](pydantic/pydantic-models-and-validation.md) | Core Pydantic v2 building blocks, field constraints, custom validators, and nested models, taught through space-themed exercises | 2026-12-06 |
+| [Pydantic Models and Validation](pydantic/pydantic-models-and-validation.md) | Core Pydantic v2 building blocks, field constraints, validators, serialization, function validation, and nested models | 2026-12-09 |
+| [Pydantic Settings Management](pydantic/pydantic-settings-management.md) | Configuration from environment variables with BaseSettings and SettingsConfigDict | 2026-12-09 |
