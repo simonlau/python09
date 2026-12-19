@@ -1,6 +1,7 @@
 #! /usr/bin/env python3
 
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Annotated
@@ -38,32 +39,6 @@ class CrewMember:
         return f"{self.name} ({self.rank.name}) - {self.specialization}"
 
 
-def check_mission_id(sm: "SpaceMission") -> bool:
-    return sm.mission_id.startswith("M")
-
-
-def check_leader(sm: "SpaceMission") -> bool:
-    return any(
-        c.rank for c in sm.crew if c.rank in {Rank.captain, Rank.commander}
-    )
-
-
-def check_long_mission(sm: "SpaceMission") -> bool:
-    one_year = 365
-    if sm.duration_days <= one_year:
-        return True
-    experienced_years = 5
-    experienced_num = sum(
-        1 for c in sm.crew if c.years_experience >= experienced_years
-    )
-    limit = 50 / 100
-    return experienced_num / len(sm.crew) >= limit
-
-
-def check_active_crew(sm: "SpaceMission") -> bool:
-    return all(c for c in sm.crew if c.is_active)
-
-
 @dataclass(config=ConfigDict(strict=True, frozen=True, extra="forbid"))
 class SpaceMission:
     mission_id: Annotated[str, Field(min_length=5, max_length=15)]
@@ -77,25 +52,8 @@ class SpaceMission:
 
     @model_validator(mode="after")
     def check(self) -> "SpaceMission":
-        checks = [
-            (
-                check_mission_id,
-                "Mission ID must start with 'M'",
-            ),
-            (
-                check_leader,
-                "Must have at least one Commander or Captain",
-            ),
-            (
-                check_long_mission,
-                "Long missions need 50% experienced crew (5+ years)",
-            ),
-            (
-                check_active_crew,
-                "All crew members must be active",
-            ),
-        ]
-        for check in checks:
+
+        for check in CHECKS:
             check_func, msg = check
             if not check_func(self):
                 raise ValueError(msg)
@@ -113,6 +71,56 @@ Crew size: {len(self.crew)}
 Crew members:
 {crew_members}
 """
+
+
+def check_mission_id(sm: SpaceMission) -> bool:
+    return sm.mission_id.startswith("M")
+
+
+LEADER_RANKS = frozenset({Rank.captain, Rank.commander})
+
+
+def check_leader(sm: SpaceMission) -> bool:
+    return any(c.rank in LEADER_RANKS for c in sm.crew)
+
+
+def check_long_mission(sm: SpaceMission) -> bool:
+    one_year = 365
+    if sm.duration_days <= one_year:
+        return True
+    num_crew = len(sm.crew)
+    if num_crew == 0:
+        return False
+    experienced_years = 5
+    experienced_num = sum(
+        c.years_experience >= experienced_years for c in sm.crew
+    )
+    limit = 50 / 100
+    return experienced_num / num_crew >= limit
+
+
+def check_active_crew(sm: SpaceMission) -> bool:
+    return all(c.is_active for c in sm.crew)
+
+
+CHECKS: list[tuple[Callable[[SpaceMission], bool], str]] = [
+    (
+        check_mission_id,
+        "Mission ID must start with 'M'",
+    ),
+    (
+        check_leader,
+        "Must have at least one Commander or Captain",
+    ),
+    (
+        check_long_mission,
+        "Long missions need 50% experienced crew (5+ years)",
+    ),
+    (
+        check_active_crew,
+        "All crew members must be active",
+    ),
+]
 
 
 def main() -> None:

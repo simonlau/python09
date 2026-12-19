@@ -1,6 +1,7 @@
 #! /usr/bin/env python3
 
 
+import textwrap
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Annotated
@@ -9,6 +10,7 @@ from pydantic import (
     ConfigDict,
     Field,
     PastDatetime,
+    StringConstraints,
     ValidationError,
     model_validator,
 )
@@ -22,24 +24,65 @@ class ContactType(Enum):
     telepathic = 4
 
 
-def check_contact_id(ac: "AlienContact") -> bool:
+@dataclass(config=ConfigDict(strict=True, frozen=True, extra="forbid"))
+class AlienContact:
+    contact_id: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=5,
+            max_length=15,
+            pattern=r"^AC[\w]+$",
+        ),
+    ]
+    time_stamp: PastDatetime
+    location: Annotated[str, Field(min_length=3, max_length=100)]
+    contact_type: ContactType
+    signal_strength: Annotated[float, Field(ge=0, le=10)]
+    duration_minutes: Annotated[int, Field(ge=1, le=24 * 60)]
+    witness_count: Annotated[int, Field(ge=1, le=100)]
+    message_received: Annotated[str | None, Field(max_length=500)] = None
+    is_verified: bool = False
+
+    @model_validator(mode="after")
+    def check(self) -> "AlienContact":
+
+        for check in CHECKS:
+            check_func, msg = check
+            if not check_func(self):
+                raise ValueError(msg)
+        return self
+
+    def info(self) -> str:
+        return textwrap.dedent(f"""\
+            ID: {self.contact_id}
+            Type: {self.contact_type}
+            Location: {self.location}
+            Signal: {self.signal_strength}/10
+            Duration: {self.duration_minutes} minutes
+            Witness: {self.witness_count}
+            Message: '{self.message_received}'
+        """)
+
+
+def check_contact_id(ac: AlienContact) -> bool:
     return ac.contact_id.startswith("AC")
 
 
-def check_physical_contact(ac: "AlienContact") -> bool:
+def check_physical_contact(ac: AlienContact) -> bool:
     if ac.contact_type != ContactType.physical:
         return True
     return ac.is_verified
 
 
-def check_telepathic_contact(ac: "AlienContact") -> bool:
+def check_telepathic_contact(ac: AlienContact) -> bool:
     if ac.contact_type != ContactType.telepathic:
         return True
     min_witness_count = 3
     return ac.witness_count >= min_witness_count
 
 
-def check_strong_signals(ac: "AlienContact") -> bool:
+def check_strong_signals(ac: AlienContact) -> bool:
     min_signal_strength = 7.0
     if ac.signal_strength <= min_signal_strength:
         return True
@@ -48,54 +91,24 @@ def check_strong_signals(ac: "AlienContact") -> bool:
     return len(ac.message_received.strip()) > 0
 
 
-@dataclass(config=ConfigDict(strict=True, frozen=True, extra="forbid"))
-class AlienContact:
-    contact_id: Annotated[str, Field(min_length=5, max_length=15)]
-    time_stamp: PastDatetime
-    location: Annotated[str, Field(min_length=3, max_length=100)]
-    contact_type: ContactType
-    signal_strength: Annotated[float, Field(ge=0, le=10)]
-    duration_minutes: Annotated[int, Field(ge=1, le=24 * 60)]
-    witness_count: Annotated[int, Field(ge=1, le=100)]
-    message_received: Annotated[str | None, Field(max_length=500)]
-    is_verified: bool = False
-
-    @model_validator(mode="after")
-    def check(self) -> "AlienContact":
-        checks = [
-            (
-                check_contact_id,
-                "Contact ID must start with 'AC' (Alien Contact)",
-            ),
-            (
-                check_physical_contact,
-                "Physical contact reports must be verified",
-            ),
-            (
-                check_telepathic_contact,
-                "Telepathic contact requires at least 3 witnesses",
-            ),
-            (
-                check_strong_signals,
-                "Strong signals (>7.0) should include received messages",
-            ),
-        ]
-        for check in checks:
-            check_func, msg = check
-            if not check_func(self):
-                raise ValueError(msg)
-        return self
-
-    def info(self) -> str:
-        return f"""
-ID: {self.contact_id}
-Type: {self.contact_type}
-Location: {self.location}
-Signal: {self.signal_strength}/10
-DUration: {self.duration_minutes} minutes
-Witness: {self.witness_count}
-Message: '{self.message_received}'
-        """
+CHECKS = [
+    (
+        check_contact_id,
+        "Contact ID must start with 'AC' (Alien Contact)",
+    ),
+    (
+        check_physical_contact,
+        "Physical contact reports must be verified",
+    ),
+    (
+        check_telepathic_contact,
+        "Telepathic contact requires at least 3 witnesses",
+    ),
+    (
+        check_strong_signals,
+        "Strong signals (>7.0) should include received messages",
+    ),
+]
 
 
 def main() -> None:
