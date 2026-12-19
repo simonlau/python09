@@ -43,7 +43,6 @@ def main() -> None:
     print(station.info())
     print()
     print("-" * 40)
-    print("Expected validation error:")
     try:
         SpaceStation(
             station_id="ISS001",
